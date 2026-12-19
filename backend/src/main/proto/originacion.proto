@@ -1,0 +1,26 @@
+syntax = "proto3";
+
+package banquito.originacion;
+
+option java_multiple_files = true;
+option java_package = "com.grupob.banquito.originacion.grpc";
+
+service SolicitudGrpc {
+  rpc ObtenerSolicitudAprobada (PeticionSolicitudAprobada) returns (RespuestaSolicitudAprobada);
+}
+
+message PeticionSolicitudAprobada {
+  int32 id_solicitud = 1;
+}
+
+message RespuestaSolicitudAprobada {
+  int32 id_solicitud = 1;
+  int32 id_cliente = 2;
+  string monto_aprobado = 3;
+  int32 plazo_meses = 4;
+  string tea_asignada = 5;
+  string sistema_amortizacion = 6;
+  string cedula_cliente = 7;
+  string cuenta_destino = 8;
+  string uuid_decision = 9;
+}

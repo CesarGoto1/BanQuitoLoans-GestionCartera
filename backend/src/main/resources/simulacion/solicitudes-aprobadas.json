@@ -1,0 +1,7 @@
+[
+  {"idSolicitud": 1, "idCliente": 1, "cedulaCliente": "1721001400", "cuentaDestino": "2200000001", "montoAprobado": 10000.00, "plazoMeses": 12, "teaAsignada": 0.1677, "sistemaAmortizacion": "FRANCES", "uuidDecision": "7a1d0c4e-0001-4c55-9a6e-000000000001"},
+  {"idSolicitud": 2, "idCliente": 2, "cedulaCliente": "1731001473", "cuentaDestino": "2200000002", "montoAprobado": 10000.00, "plazoMeses": 12, "teaAsignada": 0.1677, "sistemaAmortizacion": "ALEMAN", "uuidDecision": "7a1d0c4e-0002-4c55-9a6e-000000000002"},
+  {"idSolicitud": 3, "idCliente": 3, "cedulaCliente": "1741001547", "cuentaDestino": "2200000003", "montoAprobado": 5000.00, "plazoMeses": 24, "teaAsignada": 0.1550, "sistemaAmortizacion": "FRANCES", "uuidDecision": "7a1d0c4e-0003-4c55-9a6e-000000000003"},
+  {"idSolicitud": 4, "idCliente": 4, "cedulaCliente": "1751001619", "cuentaDestino": "2200000004", "montoAprobado": 20000.00, "plazoMeses": 36, "teaAsignada": 0.1600, "sistemaAmortizacion": "ALEMAN", "uuidDecision": "7a1d0c4e-0004-4c55-9a6e-000000000004"},
+  {"idSolicitud": 5, "idCliente": 5, "cedulaCliente": "1701001685", "cuentaDestino": "2200000005", "montoAprobado": 3000.00, "plazoMeses": 6, "teaAsignada": 0.1450, "sistemaAmortizacion": "FRANCES", "uuidDecision": "7a1d0c4e-0005-4c55-9a6e-000000000005"}
+]
