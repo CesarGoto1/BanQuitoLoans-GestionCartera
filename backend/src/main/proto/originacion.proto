@@ -5,22 +5,40 @@ package banquito.originacion;
 option java_multiple_files = true;
 option java_package = "com.grupob.banquito.originacion.grpc";
 
-service SolicitudGrpc {
-  rpc ObtenerSolicitudAprobada (PeticionSolicitudAprobada) returns (RespuestaSolicitudAprobada);
+service OriginacionGrpc {
+  rpc ObtenerSolicitudAprobada (PeticionObtenerSolicitudAprobada) returns (RespuestaObtenerSolicitudAprobada);
+  rpc ListarSolicitudesAprobadas (PeticionListarSolicitudesAprobadas) returns (RespuestaListarSolicitudesAprobadas);
 }
 
-message PeticionSolicitudAprobada {
+message PeticionObtenerSolicitudAprobada {
   int32 id_solicitud = 1;
 }
 
-message RespuestaSolicitudAprobada {
+message RespuestaObtenerSolicitudAprobada {
+  SolicitudAprobada solicitud = 1;
+}
+
+message PeticionListarSolicitudesAprobadas {
+  int32 pagina = 1;
+  int32 tamano = 2;
+}
+
+message RespuestaListarSolicitudesAprobadas {
+  repeated SolicitudAprobada solicitudes = 1;
+  int64 total = 2;
+}
+
+message SolicitudAprobada {
   int32 id_solicitud = 1;
   int32 id_cliente = 2;
-  string monto_aprobado = 3;
-  int32 plazo_meses = 4;
-  string tea_asignada = 5;
+  string cedula_cliente = 3;
+  string monto_aprobado = 4;
+  int32 plazo_meses = 5;
   string sistema_amortizacion = 6;
-  string cedula_cliente = 7;
-  string cuenta_destino = 8;
-  string uuid_decision = 9;
+  string tea_asignada = 7;
+  string uuid_decision = 8;
+  string uuid_dictamen_riesgo = 9;
+  string fecha_resolucion = 10;
+  string cuota_evaluacion_definitiva = 11;
+  string destino_credito = 12;
 }

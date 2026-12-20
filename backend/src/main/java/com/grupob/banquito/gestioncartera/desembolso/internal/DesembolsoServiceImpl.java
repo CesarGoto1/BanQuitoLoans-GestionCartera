@@ -57,7 +57,8 @@ public class DesembolsoServiceImpl implements DesembolsoService {
                 solicitud.idCliente(), solicitud.cedulaCliente(), solicitud.cuentaDestino(), solicitud.montoAprobado(),
                 solicitud.plazoMeses(), solicitud.sistemaAmortizacion(), solicitud.teaAsignada(),
                 parametroService.obtenerValor(CodigoParametro.FACTOR_SEGURO, fecha),
-                parametroService.obtenerValor(CodigoParametro.CONTRIBUCION_SOLCA, fecha), fecha), usuario);
+                parametroService.obtenerValor(CodigoParametro.CONTRIBUCION_SOLCA, fecha), fecha, solicitud.uuidDictamenRiesgo()),
+                usuario);
         OffsetDateTime ahora = OffsetDateTime.now();
         InstruccionDesembolso instruccion = new InstruccionDesembolso();
         instruccion.setIdOperacion(operacion.idOperacion());

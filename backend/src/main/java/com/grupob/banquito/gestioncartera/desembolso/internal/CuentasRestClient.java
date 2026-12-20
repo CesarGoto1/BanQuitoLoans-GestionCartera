@@ -15,14 +15,17 @@ public class CuentasRestClient implements AcreditacionCuentas {
     private final RestClient restClient;
 
     public CuentasRestClient(RestClient.Builder constructor, @Value("${gestioncartera.integracion.cuentas-url}") String urlCuentas) {
-        this.restClient = constructor.baseUrl(urlCuentas).build();
+        this.restClient = constructor.clone().baseUrl(urlCuentas)
+                .defaultHeader("X-Identificacion", "gestioncartera")
+                .defaultHeader("X-Rol", "ANALISTA")
+                .build();
     }
 
     @Override
     public AcreditacionConfirmada acreditar(OrdenAcreditacion orden) {
         try {
             AcreditacionConfirmada respuesta = restClient.post()
-                    .uri("/api/desembolsos")
+                    .uri("/api/v1/pasivos/desembolsos")
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(orden)
                     .retrieve()

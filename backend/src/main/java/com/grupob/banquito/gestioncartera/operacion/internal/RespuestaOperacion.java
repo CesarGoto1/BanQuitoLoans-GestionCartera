@@ -24,13 +24,14 @@ public record RespuestaOperacion(
         EstadoCartera estadoCartera,
         LocalDate fechaDesembolso,
         LocalDate fechaCancelacion,
-        LocalDate fechaCastigo) {
+        LocalDate fechaCastigo,
+        Integer idOperacion) {
 
     public static RespuestaOperacion desde(DatosOperacion operacion) {
         return new RespuestaOperacion(operacion.numeroOperacion(), operacion.cedulaCliente(), operacion.cuentaDestino(),
                 operacion.montoAprobado(), operacion.plazoMeses(), operacion.sistemaAmortizacion(), operacion.teaAsignada(),
                 operacion.tasaNominal(), operacion.tasaMensual(), operacion.seguroMensual(), operacion.contribucionSolca(),
                 operacion.montoNeto(), operacion.saldoCapital(), operacion.diasMora(), operacion.estadoCartera(),
-                operacion.fechaDesembolso(), operacion.fechaCancelacion(), operacion.fechaCastigo());
+                operacion.fechaDesembolso(), operacion.fechaCancelacion(), operacion.fechaCastigo(), operacion.idOperacion());
     }
 }

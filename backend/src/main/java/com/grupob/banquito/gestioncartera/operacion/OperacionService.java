@@ -50,4 +50,8 @@ public interface OperacionService {
     CambioEstado cambiarEstado(Integer idOperacion, EstadoCartera estadoCartera, String motivo, LocalDate fecha, String usuario);
 
     List<CorteCartera> obtenerCorte();
+
+    DatosOperacion reestructurar(Integer idOperacion, int plazoRestante, int graciaMeses, String motivo, LocalDate fecha, String usuario);
+
+    DatosOperacion refinanciar(Integer idOperacionOriginal, int plazoMeses, LocalDate fecha, String usuario);
 }

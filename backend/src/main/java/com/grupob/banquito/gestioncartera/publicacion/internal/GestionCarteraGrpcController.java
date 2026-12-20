@@ -1,5 +1,7 @@
 package com.grupob.banquito.gestioncartera.publicacion.internal;
 
+import com.grupob.banquito.gestioncartera.contabilizacion.ContabilizacionNoDisponibleException;
+import com.grupob.banquito.gestioncartera.contabilizacion.ContabilizacionService;
 import com.grupob.banquito.gestioncartera.devengo.DevengoService;
 import com.grupob.banquito.gestioncartera.devengo.ResultadoDevengo;
 import com.grupob.banquito.gestioncartera.fechanegocio.FechaNegocioNoDisponibleException;
@@ -14,9 +16,12 @@ import com.grupob.banquito.gestioncartera.grpc.PeticionCambiarEstadoOperacion;
 import com.grupob.banquito.gestioncartera.grpc.PeticionEjecutarEtapaCierre;
 import com.grupob.banquito.gestioncartera.grpc.PeticionListarCuotasPorCobrar;
 import com.grupob.banquito.gestioncartera.grpc.PeticionListarCuotasVencidas;
+import com.grupob.banquito.gestioncartera.grpc.PeticionListarOperacionesVigentes;
 import com.grupob.banquito.gestioncartera.grpc.PeticionListarOperacionesConCuotasVencidas;
 import com.grupob.banquito.gestioncartera.grpc.PeticionObtenerCorteCartera;
 import com.grupob.banquito.gestioncartera.grpc.PeticionObtenerSaldoOperacion;
+import com.grupob.banquito.gestioncartera.grpc.PeticionReestructurarOperacion;
+import com.grupob.banquito.gestioncartera.grpc.PeticionRefinanciarOperacion;
 import com.grupob.banquito.gestioncartera.grpc.PeticionRegistrarMora;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaAplicarPago;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaCambiarEstadoOperacion;
@@ -24,6 +29,7 @@ import com.grupob.banquito.gestioncartera.grpc.RespuestaEjecutarEtapaCierre;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaListarCuotasPorCobrar;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaListarCuotasVencidas;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaListarOperacionesConCuotasVencidas;
+import com.grupob.banquito.gestioncartera.grpc.RespuestaListarOperacionesVigentes;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaObtenerCorteCartera;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaObtenerSaldoOperacion;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaRegistrarMora;
@@ -49,6 +55,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
 import java.util.function.Supplier;
+import org.springframework.data.domain.Pageable;
 import org.springframework.grpc.server.service.GrpcService;
 
 @GrpcService
@@ -59,11 +66,14 @@ public class GestionCarteraGrpcController extends GestionCarteraGrpcGrpc.Gestion
     private final OperacionService operacionService;
     private final PagoService pagoService;
     private final DevengoService devengoService;
+    private final ContabilizacionService contabilizacionService;
 
-    public GestionCarteraGrpcController(OperacionService operacionService, PagoService pagoService, DevengoService devengoService) {
+    public GestionCarteraGrpcController(OperacionService operacionService, PagoService pagoService, DevengoService devengoService,
+            ContabilizacionService contabilizacionService) {
         this.operacionService = operacionService;
         this.pagoService = pagoService;
         this.devengoService = devengoService;
+        this.contabilizacionService = contabilizacionService;
     }
 
     @Override
@@ -168,7 +178,9 @@ public class GestionCarteraGrpcController extends GestionCarteraGrpcGrpc.Gestion
             if (!ETAPA_DEVENGO.equals(peticion.getEtapa())) {
                 throw new IllegalArgumentException("Gestión de Cartera solo ejecuta la etapa " + ETAPA_DEVENGO + " del cierre.");
             }
-            ResultadoDevengo resultado = devengoService.ejecutar(leerFecha(peticion.getFecha()), usuario());
+            LocalDate fechaCierre = leerFecha(peticion.getFecha());
+            contabilizacionService.contabilizarDia(fechaCierre);
+            ResultadoDevengo resultado = devengoService.ejecutar(fechaCierre, usuario());
             return RespuestaEjecutarEtapaCierre.newBuilder()
                     .setEtapa(ETAPA_DEVENGO)
                     .setFecha(resultado.fecha().toString())
@@ -193,6 +205,33 @@ public class GestionCarteraGrpcController extends GestionCarteraGrpcGrpc.Gestion
                 .build());
     }
 
+    @Override
+    public void listarOperacionesVigentes(PeticionListarOperacionesVigentes peticion,
+            StreamObserver<RespuestaListarOperacionesVigentes> observador) {
+        responder(observador, () -> RespuestaListarOperacionesVigentes.newBuilder()
+                .addAllOperaciones(operacionService.buscar(null, null, Pageable.unpaged()).stream()
+                        .filter(operacion -> operacion.estadoCartera() != EstadoCartera.CANCELADA)
+                        .map(this::convertir)
+                        .toList())
+                .build());
+    }
+
+    @Override
+    public void reestructurarOperacion(PeticionReestructurarOperacion peticion, StreamObserver<RespuestaObtenerSaldoOperacion> observador) {
+        responder(observador, () -> RespuestaObtenerSaldoOperacion.newBuilder()
+                .setOperacion(convertir(operacionService.reestructurar(peticion.getIdOperacion(), peticion.getPlazoRestante(),
+                        peticion.getGraciaMeses(), peticion.getMotivo(), leerFecha(peticion.getFecha()), usuario())))
+                .build());
+    }
+
+    @Override
+    public void refinanciarOperacion(PeticionRefinanciarOperacion peticion, StreamObserver<RespuestaObtenerSaldoOperacion> observador) {
+        responder(observador, () -> RespuestaObtenerSaldoOperacion.newBuilder()
+                .setOperacion(convertir(operacionService.refinanciar(peticion.getIdOperacion(), peticion.getPlazoMeses(),
+                        leerFecha(peticion.getFecha()), usuario())))
+                .build());
+    }
+
     private <R> void responder(StreamObserver<R> observador, Supplier<R> accion) {
         R respuesta;
         try {
@@ -203,7 +242,7 @@ public class GestionCarteraGrpcController extends GestionCarteraGrpcGrpc.Gestion
         } catch (OperacionNoPermitidaException | PagoNoPermitidoException excepcion) {
             observador.onError(error(Status.FAILED_PRECONDITION, excepcion.getMessage()));
             return;
-        } catch (ParametroNoDisponibleException | FechaNegocioNoDisponibleException excepcion) {
+        } catch (ParametroNoDisponibleException | FechaNegocioNoDisponibleException | ContabilizacionNoDisponibleException excepcion) {
             observador.onError(error(Status.UNAVAILABLE, excepcion.getMessage()));
             return;
         } catch (IllegalArgumentException | DateTimeParseException | NullPointerException excepcion) {
@@ -240,6 +279,7 @@ public class GestionCarteraGrpcController extends GestionCarteraGrpcGrpc.Gestion
                 .setFechaDesembolso(operacion.fechaDesembolso().toString())
                 .setSistemaAmortizacion(operacion.sistemaAmortizacion().name())
                 .setPlazoMeses(operacion.plazoMeses())
+                .setIdSolicitud(operacion.idSolicitud())
                 .build();
     }
 
