@@ -13,6 +13,7 @@ import com.grupob.banquito.gestioncartera.operacion.OperacionService;
 import com.grupob.banquito.gestioncartera.operacion.SistemaAmortizacion;
 import com.grupob.banquito.gestioncartera.parametro.CodigoParametro;
 import com.grupob.banquito.gestioncartera.parametro.ParametroService;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,7 +29,7 @@ class DevengoServiceImplTest {
     private final AjusteDevengoRepository ajusteRepository = mock(AjusteDevengoRepository.class);
     private final ParametroService parametroService = mock(ParametroService.class);
     private final DevengoServiceImpl devengoService = new DevengoServiceImpl(operacionService, devengoRepository, ajusteRepository,
-            parametroService);
+            parametroService, mock(EntityManager.class));
 
     @BeforeEach
     void preparar() {

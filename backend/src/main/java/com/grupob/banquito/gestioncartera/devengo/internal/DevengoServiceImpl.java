@@ -8,10 +8,14 @@ import com.grupob.banquito.gestioncartera.operacion.EstadoCartera;
 import com.grupob.banquito.gestioncartera.operacion.OperacionService;
 import com.grupob.banquito.gestioncartera.parametro.CodigoParametro;
 import com.grupob.banquito.gestioncartera.parametro.ParametroService;
+import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,13 +28,16 @@ public class DevengoServiceImpl implements DevengoService {
     private final DevengoDiarioRepository devengoDiarioRepository;
     private final AjusteDevengoRepository ajusteDevengoRepository;
     private final ParametroService parametroService;
+    private final EntityManager entityManager;
 
     public DevengoServiceImpl(OperacionService operacionService, DevengoDiarioRepository devengoDiarioRepository,
-            AjusteDevengoRepository ajusteDevengoRepository, ParametroService parametroService) {
+            AjusteDevengoRepository ajusteDevengoRepository, ParametroService parametroService,
+            EntityManager entityManager) {
         this.operacionService = operacionService;
         this.devengoDiarioRepository = devengoDiarioRepository;
         this.ajusteDevengoRepository = ajusteDevengoRepository;
         this.parametroService = parametroService;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -41,8 +48,12 @@ public class DevengoServiceImpl implements DevengoService {
         BigDecimal reconocido = BigDecimal.ZERO;
         BigDecimal cuentasOrden = BigDecimal.ZERO;
         int procesadas = 0;
-        for (DatosOperacion operacion : operacionService.listarQueDevengan(fecha)) {
-            if (devengoDiarioRepository.existsByIdOperacionAndFechaDevengo(operacion.idOperacion(), fecha)) {
+        List<DatosOperacion> operaciones = operacionService.listarQueDevengan(fecha);
+        Set<Integer> devengadas = devengoDiarioRepository.listarOperacionesDevengadas(fecha);
+        entityManager.clear();
+        List<DevengoDiario> nuevos = new ArrayList<>();
+        for (DatosOperacion operacion : operaciones) {
+            if (devengadas.contains(operacion.idOperacion())) {
                 continue;
             }
             BigDecimal interes = operacion.saldoCapital().multiply(operacion.tasaNominal())
@@ -58,7 +69,7 @@ public class DevengoServiceImpl implements DevengoService {
             devengo.setReconocidoEnResultados(enResultados);
             devengo.setUsuarioCreacion(usuario);
             devengo.setFechaCreacion(ahora);
-            devengoDiarioRepository.save(devengo);
+            nuevos.add(devengo);
             procesadas++;
             if (enResultados) {
                 reconocido = reconocido.add(interes);
@@ -66,6 +77,9 @@ public class DevengoServiceImpl implements DevengoService {
                 cuentasOrden = cuentasOrden.add(interes);
             }
         }
+        devengoDiarioRepository.saveAll(nuevos);
+        entityManager.flush();
+        entityManager.clear();
         BigDecimal ajustes = BigDecimal.ZERO;
         for (CuotaQueVence cuota : operacionService.listarCuotasQueVencen(fecha)) {
             if (ajusteDevengoRepository.existsByIdCuota(cuota.idCuota())) {
