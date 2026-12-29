@@ -11,6 +11,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.argThat;
 
 import com.grupob.banquito.gestioncartera.fechanegocio.FechaNegocioService;
 import com.grupob.banquito.gestioncartera.operacion.CuotaOperacion;
@@ -87,7 +88,7 @@ class CancelacionServiceImplTest {
     void cancelarLiquidaLaOperacionYRegistraElPago() {
         Pago pago = new Pago();
         when(operacionService.obtenerPorNumero(NUMERO)).thenReturn(operacion(EstadoCartera.VENCIDA));
-        when(registroPago.guardar(eq(2), isNull(), eq("CAN-" + CLAVE), eq(OrigenPago.CANCELACION_ANTICIPADA), any(), any(), eq(FECHA),
+        when(registroPago.guardar(argThat(operacion -> operacion.idOperacion() == 2), isNull(), eq("CAN-" + CLAVE), eq(OrigenPago.CANCELACION_ANTICIPADA), any(), any(), eq(FECHA),
                 anyBoolean(), anyList(), eq(USUARIO))).thenReturn(pago);
         RespuestaCancelacion respuesta = cancelacionService.cancelar(NUMERO, peticion("10201.05"), USUARIO);
         assertThat(respuesta.liquidacion().valorCancelacion()).isEqualByComparingTo("10201.05");

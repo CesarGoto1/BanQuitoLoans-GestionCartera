@@ -8,6 +8,7 @@ option java_package = "com.grupob.banquito.originacion.grpc";
 service OriginacionGrpc {
   rpc ObtenerSolicitudAprobada (PeticionObtenerSolicitudAprobada) returns (RespuestaObtenerSolicitudAprobada);
   rpc ListarSolicitudesAprobadas (PeticionListarSolicitudesAprobadas) returns (RespuestaListarSolicitudesAprobadas);
+  rpc RegistrarDesembolso (PeticionRegistrarDesembolso) returns (RespuestaRegistrarDesembolso);
 }
 
 message PeticionObtenerSolicitudAprobada {
@@ -41,4 +42,16 @@ message SolicitudAprobada {
   string fecha_resolucion = 10;
   string cuota_evaluacion_definitiva = 11;
   string destino_credito = 12;
+}
+
+message PeticionRegistrarDesembolso {
+  int32 id_solicitud = 1;
+  string numero_operacion = 2;
+  string usuario = 3;
+}
+
+message RespuestaRegistrarDesembolso {
+  int32 id_solicitud = 1;
+  string estado_solicitud = 2;
+  bool repetido = 3;
 }

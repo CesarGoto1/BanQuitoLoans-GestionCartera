@@ -63,7 +63,7 @@ public class PagoServiceImpl implements PagoService {
         List<CuotaOperacion> pendientes = operacionService.listarCuotasPendientes(operacion.idOperacion());
         ResultadoPrelacion prelacion = prelacionPago.aplicar(pendientes, pagoRecibido.monto(), pagoRecibido.fechaPago());
         operacionService.aplicarMontos(operacion.idOperacion(), prelacion.aplicaciones(), pagoRecibido.fechaPago(), pagoRecibido.usuario());
-        Pago pago = registroPago.guardar(operacion.idOperacion(), pagoRecibido.uuidCobro(), clave, pagoRecibido.origenPago(),
+        Pago pago = registroPago.guardar(operacion, pagoRecibido.uuidCobro(), clave, pagoRecibido.origenPago(),
                 pagoRecibido.monto(), prelacion.excedente(), pagoRecibido.fechaPago(),
                 operacion.estadoCartera() == EstadoCartera.CASTIGADA,
                 prelacion.aplicaciones().stream().map(MovimientoPago::desde).toList(), pagoRecibido.usuario());

@@ -10,7 +10,9 @@ import com.grupob.banquito.gestioncartera.operacion.DatosOperacion;
 import com.grupob.banquito.gestioncartera.operacion.EstadoCartera;
 import com.grupob.banquito.gestioncartera.operacion.EstadoCuota;
 import com.grupob.banquito.gestioncartera.operacion.ModalidadAbono;
+import com.grupob.banquito.gestioncartera.operacion.MoraCliente;
 import com.grupob.banquito.gestioncartera.operacion.MoraCuota;
+import com.grupob.banquito.gestioncartera.operacion.MoraPendiente;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNoEncontradaException;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNoPermitidaException;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNueva;
@@ -67,7 +69,6 @@ public class OperacionServiceImpl implements OperacionService {
     @Override
     @Transactional
     public DatosOperacion crear(OperacionNueva nueva, String usuario) {
-        registroAutorizacion.registrar(nueva, usuario);
         BigDecimal tasaMensual = calculadoraAmortizacion.calcularTasaMensual(nueva.teaAsignada());
         BigDecimal seguroMensual = nueva.montoAprobado().multiply(nueva.factorSeguro()).setScale(2, RoundingMode.HALF_UP);
         BigDecimal contribucionSolca = nueva.montoAprobado().multiply(nueva.porcentajeSolca()).setScale(2, RoundingMode.HALF_UP);
@@ -154,6 +155,20 @@ public class OperacionServiceImpl implements OperacionService {
             pagina = operacionRepository.findAll(paginacion);
         }
         return pagina.map(this::convertir);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DatosOperacion> listarVigentes() {
+        return operacionRepository.findByEstadoCarteraNotOrderByIdOperacion(EstadoCartera.CANCELADA).stream()
+                .map(this::convertir)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MoraPendiente> listarMoraPendiente() {
+        return cuotaRepository.listarMoraPendiente();
     }
 
     @Override
@@ -315,6 +330,9 @@ public class OperacionServiceImpl implements OperacionService {
     public DatosOperacion registrarMora(Integer idOperacion, Integer diasMora, List<MoraCuota> moras, LocalDate fecha, String usuario) {
         Operacion operacion = buscarOperacion(idOperacion);
         validarNoCancelada(operacion);
+        if (operacion.getFechaUltimaMora() != null && !fecha.isAfter(operacion.getFechaUltimaMora())) {
+            return convertir(operacion);
+        }
         Map<Integer, Cuota> cuotas = cuotaRepository.findByOperacionIdOperacionOrderByNumeroCuota(idOperacion).stream()
                 .collect(Collectors.toMap(Cuota::getNumeroCuota, Function.identity()));
         OffsetDateTime ahora = OffsetDateTime.now();
@@ -332,6 +350,7 @@ public class OperacionServiceImpl implements OperacionService {
             cuota.setFechaModificacion(ahora);
         }
         operacion.setDiasMora(diasMora);
+        operacion.setFechaUltimaMora(fecha);
         auditar(operacion, usuario);
         if (diasMora > 0 && operacion.getEstadoCartera() == EstadoCartera.POR_VENCER) {
             registrarCambio(operacion, EstadoCartera.POR_VENCER, EstadoCartera.VENCIDA, "MORA", fecha, usuario);
@@ -367,6 +386,16 @@ public class OperacionServiceImpl implements OperacionService {
     @Transactional(readOnly = true)
     public List<CorteCartera> obtenerCorte() {
         return operacionRepository.obtenerCorte();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MoraCliente consultarMoraCliente(String cedulaCliente) {
+        if (cedulaCliente == null || cedulaCliente.isBlank()) {
+            throw new IllegalArgumentException("La cédula del cliente es obligatoria.");
+        }
+        int diasMoraMaximo = operacionRepository.obtenerDiasMoraMaximo(cedulaCliente.strip()).orElse(0);
+        return new MoraCliente(diasMoraMaximo > 0, diasMoraMaximo);
     }
 
     private BigDecimal aplicarEnCuotas(Operacion operacion, List<AplicacionCuota> aplicaciones, LocalDate fecha, String usuario) {
@@ -482,10 +511,12 @@ public class OperacionServiceImpl implements OperacionService {
         anularPendientes(cuotas, usuario);
         original.setSaldoCapital(BigDecimal.ZERO);
         cancelar(original, "REFINANCIAMIENTO", fecha, usuario);
-        return crear(new OperacionNueva(idSolicitudNueva, UUID.nameUUIDFromBytes(("REFINANCIAMIENTO-" + idOperacionOriginal)
+        OperacionNueva nueva = new OperacionNueva(idSolicitudNueva, UUID.nameUUIDFromBytes(("REFINANCIAMIENTO-" + idOperacionOriginal)
                 .getBytes(StandardCharsets.UTF_8)), original.getIdCliente(), original.getCedulaCliente(), original.getCuentaDestino(),
                 deuda, plazoMeses, original.getSistemaAmortizacion(), original.getTeaAsignada(), original.getFactorSeguro(),
-                BigDecimal.ZERO, fecha), usuario);
+                BigDecimal.ZERO, fecha);
+        registroAutorizacion.registrar(nueva, usuario);
+        return crear(nueva, usuario);
     }
 
     private BigDecimal cargosVencidos(List<Cuota> cuotas, LocalDate fecha) {

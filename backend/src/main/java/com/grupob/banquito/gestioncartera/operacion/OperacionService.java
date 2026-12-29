@@ -23,6 +23,10 @@ public interface OperacionService {
 
     Page<DatosOperacion> buscar(String cedulaCliente, EstadoCartera estadoCartera, Pageable paginacion);
 
+    List<DatosOperacion> listarVigentes();
+
+    List<MoraPendiente> listarMoraPendiente();
+
     List<CuotaOperacion> listarCuotas(Integer idOperacion);
 
     List<CuotaOperacion> listarCuotasPendientes(Integer idOperacion);
@@ -50,6 +54,8 @@ public interface OperacionService {
     CambioEstado cambiarEstado(Integer idOperacion, EstadoCartera estadoCartera, String motivo, LocalDate fecha, String usuario);
 
     List<CorteCartera> obtenerCorte();
+
+    MoraCliente consultarMoraCliente(String cedulaCliente);
 
     DatosOperacion reestructurar(Integer idOperacion, int plazoRestante, int graciaMeses, String motivo, LocalDate fecha, String usuario);
 

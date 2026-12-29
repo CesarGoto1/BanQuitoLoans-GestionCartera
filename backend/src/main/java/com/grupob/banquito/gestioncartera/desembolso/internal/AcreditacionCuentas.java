@@ -2,5 +2,7 @@ package com.grupob.banquito.gestioncartera.desembolso.internal;
 
 public interface AcreditacionCuentas {
 
-    AcreditacionConfirmada acreditar(OrdenAcreditacion orden);
+    String obtenerCuentaPrincipal(String cedulaCliente, String usuario);
+
+    AcreditacionConfirmada acreditar(OrdenAcreditacion orden, String usuario);
 }
