@@ -13,7 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Component
 @ConditionalOnProperty(name = "gestioncartera.integracion.originacion", havingValue = "simulada", matchIfMissing = true)
-public class OriginacionSimuladaGrpcClient implements ConsultaSolicitudAprobada {
+public class OriginacionSimuladaGrpcClient implements ConsultaSolicitudAprobada, AvisoDesembolsoOriginacion {
 
     private static final String ARCHIVO_SOLICITUDES = "simulacion/solicitudes-aprobadas.json";
 
@@ -38,5 +38,9 @@ public class OriginacionSimuladaGrpcClient implements ConsultaSolicitudAprobada 
         } catch (IOException excepcion) {
             throw new IntegracionNoDisponibleException("No se encontraron las solicitudes simuladas de Originación.");
         }
+    }
+
+    @Override
+    public void registrarDesembolso(Integer idSolicitud, String numeroOperacion, String usuario) {
     }
 }

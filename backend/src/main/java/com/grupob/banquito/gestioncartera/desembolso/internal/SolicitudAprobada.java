@@ -8,10 +8,10 @@ public record SolicitudAprobada(
         Integer idSolicitud,
         Integer idCliente,
         String cedulaCliente,
-        String cuentaDestino,
         BigDecimal montoAprobado,
         Integer plazoMeses,
         BigDecimal teaAsignada,
         SistemaAmortizacion sistemaAmortizacion,
-        UUID uuidDecision) {
+        UUID uuidDecision,
+        UUID uuidDictamenRiesgo) {
 }

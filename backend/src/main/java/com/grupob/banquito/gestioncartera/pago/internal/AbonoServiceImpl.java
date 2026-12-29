@@ -81,7 +81,7 @@ public class AbonoServiceImpl implements AbonoService {
         List<RespuestaCuotaComparada> anterior = tablaVigente(operacion.idOperacion());
         DatosOperacion actualizada = operacionService.recalcularPorAbono(operacion.idOperacion(), capital, peticion.modalidad(), fecha,
                 usuario);
-        Pago pago = registroPago.guardar(operacion.idOperacion(), null, PREFIJO_CLAVE + peticion.claveIdempotencia(),
+        Pago pago = registroPago.guardar(operacion, null, PREFIJO_CLAVE + peticion.claveIdempotencia(),
                 OrigenPago.ABONO_EXTRAORDINARIO, peticion.monto(), BigDecimal.ZERO, fecha, false,
                 List.of(MovimientoPago.sinCuota(interes, capital)), usuario);
         OffsetDateTime ahora = OffsetDateTime.now();

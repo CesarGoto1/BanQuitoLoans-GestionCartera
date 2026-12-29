@@ -1,35 +1,51 @@
 package com.grupob.banquito.gestioncartera.publicacion.internal;
 
+import com.grupob.banquito.gestioncartera.contabilidad.ContabilidadNoDisponibleException;
 import com.grupob.banquito.gestioncartera.devengo.DevengoService;
 import com.grupob.banquito.gestioncartera.devengo.ResultadoDevengo;
 import com.grupob.banquito.gestioncartera.fechanegocio.FechaNegocioNoDisponibleException;
+import com.grupob.banquito.gestioncartera.fotografia.ClasificacionFotografia;
+import com.grupob.banquito.gestioncartera.fotografia.FotografiaDia;
+import com.grupob.banquito.gestioncartera.fotografia.FotografiaService;
+import com.grupob.banquito.gestioncartera.fotografia.OperacionFotografiada;
+import com.grupob.banquito.gestioncartera.fotografia.ResultadoRegistroFotografia;
 import com.grupob.banquito.gestioncartera.grpc.CorteCartera;
 import com.grupob.banquito.gestioncartera.grpc.CuotaPorCobrar;
 import com.grupob.banquito.gestioncartera.grpc.CuotaVencida;
 import com.grupob.banquito.gestioncartera.grpc.DetallePago;
 import com.grupob.banquito.gestioncartera.grpc.GestionCarteraGrpcGrpc;
 import com.grupob.banquito.gestioncartera.grpc.Operacion;
+import com.grupob.banquito.gestioncartera.grpc.OperacionFotografia;
 import com.grupob.banquito.gestioncartera.grpc.PeticionAplicarPago;
 import com.grupob.banquito.gestioncartera.grpc.PeticionCambiarEstadoOperacion;
+import com.grupob.banquito.gestioncartera.grpc.PeticionConsultarMoraCliente;
 import com.grupob.banquito.gestioncartera.grpc.PeticionEjecutarEtapaCierre;
+import com.grupob.banquito.gestioncartera.grpc.PeticionFotografiaCartera;
 import com.grupob.banquito.gestioncartera.grpc.PeticionListarCuotasPorCobrar;
 import com.grupob.banquito.gestioncartera.grpc.PeticionListarCuotasVencidas;
+import com.grupob.banquito.gestioncartera.grpc.PeticionListarOperacionesVigentes;
 import com.grupob.banquito.gestioncartera.grpc.PeticionListarOperacionesConCuotasVencidas;
 import com.grupob.banquito.gestioncartera.grpc.PeticionObtenerCorteCartera;
 import com.grupob.banquito.gestioncartera.grpc.PeticionObtenerSaldoOperacion;
+import com.grupob.banquito.gestioncartera.grpc.PeticionRegistrarFotografiaCartera;
 import com.grupob.banquito.gestioncartera.grpc.PeticionRegistrarMora;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaAplicarPago;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaCambiarEstadoOperacion;
+import com.grupob.banquito.gestioncartera.grpc.RespuestaConsultarMoraCliente;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaEjecutarEtapaCierre;
+import com.grupob.banquito.gestioncartera.grpc.RespuestaFotografiaCartera;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaListarCuotasPorCobrar;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaListarCuotasVencidas;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaListarOperacionesConCuotasVencidas;
+import com.grupob.banquito.gestioncartera.grpc.RespuestaListarOperacionesVigentes;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaObtenerCorteCartera;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaObtenerSaldoOperacion;
+import com.grupob.banquito.gestioncartera.grpc.RespuestaRegistrarFotografiaCartera;
 import com.grupob.banquito.gestioncartera.grpc.RespuestaRegistrarMora;
 import com.grupob.banquito.gestioncartera.operacion.CambioEstado;
 import com.grupob.banquito.gestioncartera.operacion.DatosOperacion;
 import com.grupob.banquito.gestioncartera.operacion.EstadoCartera;
+import com.grupob.banquito.gestioncartera.operacion.MoraCliente;
 import com.grupob.banquito.gestioncartera.operacion.MoraCuota;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNoEncontradaException;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNoPermitidaException;
@@ -59,11 +75,14 @@ public class GestionCarteraGrpcController extends GestionCarteraGrpcGrpc.Gestion
     private final OperacionService operacionService;
     private final PagoService pagoService;
     private final DevengoService devengoService;
+    private final FotografiaService fotografiaService;
 
-    public GestionCarteraGrpcController(OperacionService operacionService, PagoService pagoService, DevengoService devengoService) {
+    public GestionCarteraGrpcController(OperacionService operacionService, PagoService pagoService, DevengoService devengoService,
+            FotografiaService fotografiaService) {
         this.operacionService = operacionService;
         this.pagoService = pagoService;
         this.devengoService = devengoService;
+        this.fotografiaService = fotografiaService;
     }
 
     @Override
@@ -119,7 +138,7 @@ public class GestionCarteraGrpcController extends GestionCarteraGrpcGrpc.Gestion
     public void aplicarPago(PeticionAplicarPago peticion, StreamObserver<RespuestaAplicarPago> observador) {
         responder(observador, () -> {
             ResultadoPago resultado = pagoService.aplicarPago(new PagoRecibido(UUID.fromString(peticion.getUuidCobro()),
-                    peticion.getIdOperacion(), new BigDecimal(peticion.getMonto()), OrigenPago.valueOf(peticion.getOrigenPago()),
+                    resolverOperacion(peticion), new BigDecimal(peticion.getMonto()), OrigenPago.valueOf(peticion.getOrigenPago()),
                     leerFecha(peticion.getFechaPago()), usuario()));
             return RespuestaAplicarPago.newBuilder()
                     .setIdPago(resultado.idPago())
@@ -193,6 +212,66 @@ public class GestionCarteraGrpcController extends GestionCarteraGrpcGrpc.Gestion
                 .build());
     }
 
+    @Override
+    public void consultarMoraCliente(PeticionConsultarMoraCliente peticion, StreamObserver<RespuestaConsultarMoraCliente> observador) {
+        responder(observador, () -> {
+            MoraCliente mora = operacionService.consultarMoraCliente(peticion.getCedulaCliente());
+            return RespuestaConsultarMoraCliente.newBuilder()
+                    .setTieneMora(mora.tieneMora())
+                    .setDiasMoraMaximo(mora.diasMoraMaximo())
+                    .build();
+        });
+    }
+
+    @Override
+    public void listarOperacionesVigentes(PeticionListarOperacionesVigentes peticion,
+            StreamObserver<RespuestaListarOperacionesVigentes> observador) {
+        responder(observador, () -> RespuestaListarOperacionesVigentes.newBuilder()
+                .addAllOperaciones(operacionService.listarVigentes().stream().map(this::convertir).toList())
+                .build());
+    }
+
+    @Override
+    public void registrarFotografiaCartera(PeticionRegistrarFotografiaCartera peticion,
+            StreamObserver<RespuestaRegistrarFotografiaCartera> observador) {
+        responder(observador, () -> {
+            ResultadoRegistroFotografia resultado = fotografiaService.registrar(leerFecha(peticion.getFechaCorte()),
+                    peticion.getOperacionesList().stream()
+                            .map(operacion -> new ClasificacionFotografia(operacion.getIdOperacion(), operacion.getCodigoTramo(),
+                                    new BigDecimal(operacion.getValorProvision())))
+                            .toList(),
+                    usuario());
+            return RespuestaRegistrarFotografiaCartera.newBuilder()
+                    .setFechaCorte(resultado.fechaCorte().toString())
+                    .setOperaciones(resultado.operaciones())
+                    .setRepetida(resultado.repetida())
+                    .build();
+        });
+    }
+
+    @Override
+    public void consultarFotografiaCartera(PeticionFotografiaCartera peticion, StreamObserver<RespuestaFotografiaCartera> observador) {
+        responder(observador, () -> {
+            FotografiaDia fotografia = fotografiaService.consultar(leerFecha(peticion.getFechaCorte()));
+            return RespuestaFotografiaCartera.newBuilder()
+                    .setConfirmada(fotografia.confirmada())
+                    .addAllOperaciones(fotografia.operaciones().stream().map(this::convertir).toList())
+                    .build();
+        });
+    }
+
+    private Integer resolverOperacion(PeticionAplicarPago peticion) {
+        if (peticion.getIdOperacion() > 0) {
+            return peticion.getIdOperacion();
+        }
+        DatosOperacion operacion = operacionService.obtenerPorNumero(peticion.getNumeroOperacion());
+        if (!peticion.getCedulaCliente().isBlank() && !peticion.getCedulaCliente().equals(operacion.cedulaCliente())) {
+            throw new TitularNoCorrespondeException("La identificación " + peticion.getCedulaCliente()
+                    + " no corresponde al titular de la operación " + operacion.numeroOperacion() + ".");
+        }
+        return operacion.idOperacion();
+    }
+
     private <R> void responder(StreamObserver<R> observador, Supplier<R> accion) {
         R respuesta;
         try {
@@ -200,10 +279,13 @@ public class GestionCarteraGrpcController extends GestionCarteraGrpcGrpc.Gestion
         } catch (OperacionNoEncontradaException excepcion) {
             observador.onError(error(Status.NOT_FOUND, excepcion.getMessage()));
             return;
+        } catch (TitularNoCorrespondeException excepcion) {
+            observador.onError(error(Status.PERMISSION_DENIED, excepcion.getMessage()));
+            return;
         } catch (OperacionNoPermitidaException | PagoNoPermitidoException excepcion) {
             observador.onError(error(Status.FAILED_PRECONDITION, excepcion.getMessage()));
             return;
-        } catch (ParametroNoDisponibleException | FechaNegocioNoDisponibleException excepcion) {
+        } catch (ParametroNoDisponibleException | FechaNegocioNoDisponibleException | ContabilidadNoDisponibleException excepcion) {
             observador.onError(error(Status.UNAVAILABLE, excepcion.getMessage()));
             return;
         } catch (IllegalArgumentException | DateTimeParseException | NullPointerException excepcion) {
@@ -240,6 +322,24 @@ public class GestionCarteraGrpcController extends GestionCarteraGrpcGrpc.Gestion
                 .setFechaDesembolso(operacion.fechaDesembolso().toString())
                 .setSistemaAmortizacion(operacion.sistemaAmortizacion().name())
                 .setPlazoMeses(operacion.plazoMeses())
+                .build();
+    }
+
+    private OperacionFotografia convertir(OperacionFotografiada operacion) {
+        return OperacionFotografia.newBuilder()
+                .setIdOperacion(operacion.idOperacion())
+                .setIdCliente(operacion.idCliente())
+                .setCodigoTramo(operacion.codigoTramo())
+                .setEstadoCartera(operacion.estadoCartera().name())
+                .setDiasMora(operacion.diasMora())
+                .setSaldoCapital(operacion.saldoCapital().toPlainString())
+                .setValorProvision(operacion.valorProvision().toPlainString())
+                .setMontoOriginal(operacion.montoOriginal().toPlainString())
+                .setPlazoMeses(operacion.plazoMeses())
+                .setSistemaAmortizacion(operacion.sistemaAmortizacion().name())
+                .setNumeroOperacion(operacion.numeroOperacion())
+                .setInteresDevengadoAcumulado(operacion.interesDevengadoAcumulado().toPlainString())
+                .setMoraAcumulada(operacion.moraAcumulada().toPlainString())
                 .build();
     }
 

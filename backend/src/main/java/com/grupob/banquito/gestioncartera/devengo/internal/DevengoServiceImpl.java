@@ -1,6 +1,7 @@
 package com.grupob.banquito.gestioncartera.devengo.internal;
 
 import com.grupob.banquito.gestioncartera.devengo.DevengoService;
+import com.grupob.banquito.gestioncartera.devengo.InteresAcumulado;
 import com.grupob.banquito.gestioncartera.devengo.ResultadoDevengo;
 import com.grupob.banquito.gestioncartera.operacion.CuotaQueVence;
 import com.grupob.banquito.gestioncartera.operacion.DatosOperacion;
@@ -12,6 +13,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +33,12 @@ public class DevengoServiceImpl implements DevengoService {
         this.devengoDiarioRepository = devengoDiarioRepository;
         this.ajusteDevengoRepository = ajusteDevengoRepository;
         this.parametroService = parametroService;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<InteresAcumulado> listarInteresAcumulado(LocalDate fecha) {
+        return devengoDiarioRepository.listarInteresAcumulado(fecha);
     }
 
     @Override
