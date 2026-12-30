@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.grupob.banquito.gestioncartera.contabilidad.RegistroContableService;
 import com.grupob.banquito.gestioncartera.operacion.DatosOperacion;
 import com.grupob.banquito.gestioncartera.operacion.EstadoCartera;
 import com.grupob.banquito.gestioncartera.operacion.MoraCliente;
@@ -30,7 +31,7 @@ class OperacionServiceImplTest {
     private final CambioEstadoOperacionRepository cambioEstadoOperacionRepository = mock(CambioEstadoOperacionRepository.class);
     private final OperacionServiceImpl operacionService = new OperacionServiceImpl(operacionRepository,
             cuotaRepository, cambioEstadoOperacionRepository, mock(CalculadoraAmortizacion.class),
-            mock(ParametroService.class), mock(RegistroAutorizacion.class));
+            mock(ParametroService.class), mock(RegistroAutorizacion.class), mock(RegistroContableService.class));
 
     @Test
     void clienteConOperacionEnMoraTieneMora() {

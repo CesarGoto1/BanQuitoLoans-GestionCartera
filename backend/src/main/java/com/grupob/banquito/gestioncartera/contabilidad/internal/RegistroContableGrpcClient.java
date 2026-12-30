@@ -3,10 +3,12 @@ package com.grupob.banquito.gestioncartera.contabilidad.internal;
 import com.grupob.banquito.contabilidadeod.grpc.ContabilidadEodGrpcGrpc;
 import com.grupob.banquito.contabilidadeod.grpc.PeticionRegistrarDesembolso;
 import com.grupob.banquito.contabilidadeod.grpc.PeticionRegistrarPago;
+import com.grupob.banquito.contabilidadeod.grpc.PeticionRegistrarSolucionSalud;
 import com.grupob.banquito.gestioncartera.contabilidad.ContabilidadNoDisponibleException;
 import com.grupob.banquito.gestioncartera.contabilidad.DesembolsoContable;
 import com.grupob.banquito.gestioncartera.contabilidad.PagoContable;
 import com.grupob.banquito.gestioncartera.contabilidad.RegistroContableService;
+import com.grupob.banquito.gestioncartera.contabilidad.SolucionSaludContable;
 import io.grpc.Metadata;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.MetadataUtils;
@@ -65,6 +67,27 @@ public class RegistroContableGrpcClient implements RegistroContableService {
         } catch (StatusRuntimeException excepcion) {
             throw new ContabilidadNoDisponibleException("No se pudo registrar el asiento del pago de la operación "
                     + pago.numeroOperacion() + " en Contabilidad: " + excepcion.getStatus().getDescription());
+        }
+    }
+
+    @Override
+    public void registrarSolucionSalud(SolucionSaludContable solucion) {
+        try {
+            conUsuario(solucion.usuario()).registrarSolucionSalud(PeticionRegistrarSolucionSalud.newBuilder()
+                    .setClave(solucion.clave())
+                    .setIdOperacion(solucion.idOperacion())
+                    .setNumeroOperacion(solucion.numeroOperacion())
+                    .setFecha(solucion.fecha().toString())
+                    .setDescripcion(solucion.descripcion())
+                    .setEstadoAnterior(solucion.estadoAnterior())
+                    .setCapitalAnterior(texto(solucion.capitalAnterior()))
+                    .setInteres(texto(solucion.interes()))
+                    .setMora(texto(solucion.mora()))
+                    .setSeguro(texto(solucion.seguro()))
+                    .build());
+        } catch (StatusRuntimeException excepcion) {
+            throw new ContabilidadNoDisponibleException("No se pudo registrar el asiento de la solución de salud de la operación "
+                    + solucion.numeroOperacion() + " en Contabilidad: " + excepcion.getStatus().getDescription());
         }
     }
 
