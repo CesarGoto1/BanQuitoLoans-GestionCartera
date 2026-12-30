@@ -1,5 +1,6 @@
 package com.grupob.banquito.gestioncartera.desembolso.internal;
 
+import com.grupob.banquito.gestioncartera.contabilidad.ContabilidadNoDisponibleException;
 import com.grupob.banquito.gestioncartera.desembolso.IntegracionNoDisponibleException;
 import com.grupob.banquito.gestioncartera.desembolso.SolicitudNoDisponibleException;
 import com.grupob.banquito.gestioncartera.fechanegocio.FechaNegocioNoDisponibleException;
@@ -32,7 +33,7 @@ public class ManejadorExcepcionDesembolso {
     }
 
     @ExceptionHandler({ParametroNoDisponibleException.class, FechaNegocioNoDisponibleException.class,
-            IntegracionNoDisponibleException.class})
+            IntegracionNoDisponibleException.class, ContabilidadNoDisponibleException.class})
     public ProblemDetail manejarServicioNoDisponible(RuntimeException excepcion) {
         return problema(HttpStatus.SERVICE_UNAVAILABLE, "Servicio no disponible", excepcion.getMessage());
     }

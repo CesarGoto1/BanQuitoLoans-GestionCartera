@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.argThat;
 
 import com.grupob.banquito.gestioncartera.operacion.DatosOperacion;
 import com.grupob.banquito.gestioncartera.operacion.EstadoCartera;
@@ -52,7 +53,7 @@ class PagoServiceImplTest {
         when(operacionService.obtener(1)).thenReturn(operacion(EstadoCartera.CASTIGADA));
         when(operacionService.listarCuotasPendientes(1)).thenReturn(List.of());
         pagoService.aplicarPago(pago(OrigenPago.RECAUDACION_BATCH));
-        verify(registroPago).guardar(eq(1), eq(COBRO), eq(COBRO.toString()), eq(OrigenPago.RECAUDACION_BATCH), any(), any(), any(),
+        verify(registroPago).guardar(argThat(operacion -> operacion.idOperacion() == 1), eq(COBRO), eq(COBRO.toString()), eq(OrigenPago.RECAUDACION_BATCH), any(), any(), any(),
                 eq(true), anyList(), eq("sistema"));
     }
 

@@ -1,5 +1,7 @@
 package com.grupob.banquito.gestioncartera.operacion.internal;
 
+import com.grupob.banquito.gestioncartera.contabilidad.RegistroContableService;
+import com.grupob.banquito.gestioncartera.contabilidad.SolucionSaludContable;
 import com.grupob.banquito.gestioncartera.operacion.AplicacionCuota;
 import com.grupob.banquito.gestioncartera.operacion.CambioEstado;
 import com.grupob.banquito.gestioncartera.operacion.CorteCartera;
@@ -10,7 +12,9 @@ import com.grupob.banquito.gestioncartera.operacion.DatosOperacion;
 import com.grupob.banquito.gestioncartera.operacion.EstadoCartera;
 import com.grupob.banquito.gestioncartera.operacion.EstadoCuota;
 import com.grupob.banquito.gestioncartera.operacion.ModalidadAbono;
+import com.grupob.banquito.gestioncartera.operacion.MoraCliente;
 import com.grupob.banquito.gestioncartera.operacion.MoraCuota;
+import com.grupob.banquito.gestioncartera.operacion.MoraPendiente;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNoEncontradaException;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNoPermitidaException;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNueva;
@@ -52,22 +56,24 @@ public class OperacionServiceImpl implements OperacionService {
     private final CalculadoraAmortizacion calculadoraAmortizacion;
     private final ParametroService parametroService;
     private final RegistroAutorizacion registroAutorizacion;
+    private final RegistroContableService registroContableService;
 
     public OperacionServiceImpl(OperacionRepository operacionRepository, CuotaRepository cuotaRepository,
             CambioEstadoOperacionRepository cambioEstadoOperacionRepository, CalculadoraAmortizacion calculadoraAmortizacion,
-            ParametroService parametroService, RegistroAutorizacion registroAutorizacion) {
+            ParametroService parametroService, RegistroAutorizacion registroAutorizacion,
+            RegistroContableService registroContableService) {
         this.operacionRepository = operacionRepository;
         this.cuotaRepository = cuotaRepository;
         this.cambioEstadoOperacionRepository = cambioEstadoOperacionRepository;
         this.calculadoraAmortizacion = calculadoraAmortizacion;
         this.parametroService = parametroService;
         this.registroAutorizacion = registroAutorizacion;
+        this.registroContableService = registroContableService;
     }
 
     @Override
     @Transactional
     public DatosOperacion crear(OperacionNueva nueva, String usuario) {
-        registroAutorizacion.registrar(nueva, usuario);
         BigDecimal tasaMensual = calculadoraAmortizacion.calcularTasaMensual(nueva.teaAsignada());
         BigDecimal seguroMensual = nueva.montoAprobado().multiply(nueva.factorSeguro()).setScale(2, RoundingMode.HALF_UP);
         BigDecimal contribucionSolca = nueva.montoAprobado().multiply(nueva.porcentajeSolca()).setScale(2, RoundingMode.HALF_UP);
@@ -154,6 +160,20 @@ public class OperacionServiceImpl implements OperacionService {
             pagina = operacionRepository.findAll(paginacion);
         }
         return pagina.map(this::convertir);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DatosOperacion> listarVigentes() {
+        return operacionRepository.findByEstadoCarteraNotOrderByIdOperacion(EstadoCartera.CANCELADA).stream()
+                .map(this::convertir)
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MoraPendiente> listarMoraPendiente() {
+        return cuotaRepository.listarMoraPendiente();
     }
 
     @Override
@@ -315,6 +335,9 @@ public class OperacionServiceImpl implements OperacionService {
     public DatosOperacion registrarMora(Integer idOperacion, Integer diasMora, List<MoraCuota> moras, LocalDate fecha, String usuario) {
         Operacion operacion = buscarOperacion(idOperacion);
         validarNoCancelada(operacion);
+        if (operacion.getFechaUltimaMora() != null && !fecha.isAfter(operacion.getFechaUltimaMora())) {
+            return convertir(operacion);
+        }
         Map<Integer, Cuota> cuotas = cuotaRepository.findByOperacionIdOperacionOrderByNumeroCuota(idOperacion).stream()
                 .collect(Collectors.toMap(Cuota::getNumeroCuota, Function.identity()));
         OffsetDateTime ahora = OffsetDateTime.now();
@@ -332,6 +355,7 @@ public class OperacionServiceImpl implements OperacionService {
             cuota.setFechaModificacion(ahora);
         }
         operacion.setDiasMora(diasMora);
+        operacion.setFechaUltimaMora(fecha);
         auditar(operacion, usuario);
         if (diasMora > 0 && operacion.getEstadoCartera() == EstadoCartera.POR_VENCER) {
             registrarCambio(operacion, EstadoCartera.POR_VENCER, EstadoCartera.VENCIDA, "MORA", fecha, usuario);
@@ -367,6 +391,16 @@ public class OperacionServiceImpl implements OperacionService {
     @Transactional(readOnly = true)
     public List<CorteCartera> obtenerCorte() {
         return operacionRepository.obtenerCorte();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MoraCliente consultarMoraCliente(String cedulaCliente) {
+        if (cedulaCliente == null || cedulaCliente.isBlank()) {
+            throw new IllegalArgumentException("La cédula del cliente es obligatoria.");
+        }
+        int diasMoraMaximo = operacionRepository.obtenerDiasMoraMaximo(cedulaCliente.strip()).orElse(0);
+        return new MoraCliente(diasMoraMaximo > 0, diasMoraMaximo);
     }
 
     private BigDecimal aplicarEnCuotas(Operacion operacion, List<AplicacionCuota> aplicaciones, LocalDate fecha, String usuario) {
@@ -431,7 +465,9 @@ public class OperacionServiceImpl implements OperacionService {
             throw new OperacionNoPermitidaException("El plazo total de la operación debe quedar entre 6 y 60 meses (quedaría en "
                     + plazoTotal + ").");
         }
-        BigDecimal capitalNuevo = operacion.getSaldoCapital().add(cargosVencidos(cuotas, fecha));
+        BigDecimal capitalAnterior = operacion.getSaldoCapital();
+        CargosVencidos cargos = cargosVencidos(cuotas, fecha);
+        BigDecimal capitalNuevo = capitalAnterior.add(cargos.total());
         int ultimoNumero = anularPendientes(cuotas, usuario);
         BigDecimal tasaMensual = calculadoraAmortizacion.calcularTasaMensual(operacion.getTeaAsignada());
         OffsetDateTime ahora = OffsetDateTime.now();
@@ -455,6 +491,8 @@ public class OperacionServiceImpl implements OperacionService {
         operacion.setEstadoCartera(EstadoCartera.POR_VENCER);
         auditar(operacion, usuario);
         registrarCambio(operacion, anterior, EstadoCartera.POR_VENCER, "REESTRUCTURACION", fecha, usuario);
+        registrarSolucionContable("REE-" + operacion.getNumeroOperacion() + "-" + (ultimoNumero + 1), "Reestructuración", operacion,
+                anterior, capitalAnterior, cargos, fecha, usuario);
         return convertir(operacion);
     }
 
@@ -475,26 +513,44 @@ public class OperacionServiceImpl implements OperacionService {
             throw new OperacionNoPermitidaException("El plazo del nuevo crédito debe estar entre 6 y 60 meses.");
         }
         List<Cuota> cuotas = cuotaRepository.findByOperacionIdOperacionOrderByNumeroCuota(idOperacionOriginal);
-        BigDecimal deuda = original.getSaldoCapital().add(cargosVencidos(cuotas, fecha)).setScale(2, RoundingMode.HALF_UP);
+        EstadoCartera estadoAnterior = original.getEstadoCartera();
+        BigDecimal capitalAnterior = original.getSaldoCapital();
+        CargosVencidos cargos = cargosVencidos(cuotas, fecha);
+        BigDecimal deuda = capitalAnterior.add(cargos.total()).setScale(2, RoundingMode.HALF_UP);
         if (deuda.signum() <= 0) {
             throw new OperacionNoPermitidaException("La operación no tiene deuda pendiente para refinanciar.");
         }
         anularPendientes(cuotas, usuario);
         original.setSaldoCapital(BigDecimal.ZERO);
         cancelar(original, "REFINANCIAMIENTO", fecha, usuario);
-        return crear(new OperacionNueva(idSolicitudNueva, UUID.nameUUIDFromBytes(("REFINANCIAMIENTO-" + idOperacionOriginal)
+        OperacionNueva nueva = new OperacionNueva(idSolicitudNueva, UUID.nameUUIDFromBytes(("REFINANCIAMIENTO-" + idOperacionOriginal)
                 .getBytes(StandardCharsets.UTF_8)), original.getIdCliente(), original.getCedulaCliente(), original.getCuentaDestino(),
                 deuda, plazoMeses, original.getSistemaAmortizacion(), original.getTeaAsignada(), original.getFactorSeguro(),
-                BigDecimal.ZERO, fecha), usuario);
+                BigDecimal.ZERO, fecha);
+        registroAutorizacion.registrar(nueva, usuario);
+        DatosOperacion creada = crear(nueva, usuario);
+        registrarSolucionContable("REF-" + original.getNumeroOperacion(), "Refinanciamiento", original, estadoAnterior, capitalAnterior,
+                cargos, fecha, usuario);
+        return creada;
     }
 
-    private BigDecimal cargosVencidos(List<Cuota> cuotas, LocalDate fecha) {
+    private void registrarSolucionContable(String clave, String descripcion, Operacion operacion, EstadoCartera estadoAnterior,
+            BigDecimal capitalAnterior, CargosVencidos cargos, LocalDate fecha, String usuario) {
+        if (estadoAnterior == EstadoCartera.POR_VENCER && cargos.total().signum() == 0) {
+            return;
+        }
+        registroContableService.registrarSolucionSalud(new SolucionSaludContable(clave, operacion.getIdOperacion(),
+                operacion.getNumeroOperacion(), fecha, descripcion, estadoAnterior.name(), capitalAnterior, cargos.interes(), cargos.mora(),
+                cargos.seguro(), usuario));
+    }
+
+    private CargosVencidos cargosVencidos(List<Cuota> cuotas, LocalDate fecha) {
         return cuotas.stream()
                 .filter(cuota -> ESTADOS_PENDIENTES.contains(cuota.getEstadoCuota()) && cuota.getFechaVencimiento().isBefore(fecha))
-                .map(cuota -> cuota.getValorInteres().subtract(cuota.getInteresPagado())
-                        .add(cuota.getValorSeguro().subtract(cuota.getSeguroPagado()))
-                        .add(cuota.getMoraAcumulada().setScale(2, RoundingMode.DOWN).subtract(cuota.getMoraPagada()).max(BigDecimal.ZERO)))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+                .map(cuota -> new CargosVencidos(cuota.getValorInteres().subtract(cuota.getInteresPagado()),
+                        cuota.getMoraAcumulada().setScale(2, RoundingMode.DOWN).subtract(cuota.getMoraPagada()).max(BigDecimal.ZERO),
+                        cuota.getValorSeguro().subtract(cuota.getSeguroPagado())))
+                .reduce(CargosVencidos.NINGUNO, CargosVencidos::sumar);
     }
 
     private int anularPendientes(List<Cuota> cuotas, String usuario) {

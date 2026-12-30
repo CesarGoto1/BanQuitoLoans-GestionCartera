@@ -1,5 +1,6 @@
 package com.grupob.banquito.gestioncartera.pago.internal;
 
+import com.grupob.banquito.gestioncartera.contabilidad.ContabilidadNoDisponibleException;
 import com.grupob.banquito.gestioncartera.fechanegocio.FechaNegocioNoDisponibleException;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNoEncontradaException;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNoPermitidaException;
@@ -30,7 +31,8 @@ public class ManejadorExcepcionPago {
         return problema(HttpStatus.CONFLICT, "No se puede registrar el pago", excepcion.getMessage());
     }
 
-    @ExceptionHandler({ParametroNoDisponibleException.class, FechaNegocioNoDisponibleException.class})
+    @ExceptionHandler({ParametroNoDisponibleException.class, FechaNegocioNoDisponibleException.class,
+            ContabilidadNoDisponibleException.class})
     public ProblemDetail manejarServicioNoDisponible(RuntimeException excepcion) {
         return problema(HttpStatus.SERVICE_UNAVAILABLE, "Servicio no disponible", excepcion.getMessage());
     }

@@ -73,7 +73,7 @@ public class CancelacionServiceImpl implements CancelacionService {
         operacionService.liquidar(operacion.idOperacion(), aplicaciones, fecha, usuario);
         List<MovimientoPago> movimientos = new ArrayList<>(aplicaciones.stream().map(MovimientoPago::desde).toList());
         movimientos.add(MovimientoPago.sinCuota(liquidacion.interesDevengado(), operacion.saldoCapital().subtract(capitalVencido)));
-        Pago pago = registroPago.guardar(operacion.idOperacion(), null, PREFIJO_CLAVE + peticion.claveIdempotencia(),
+        Pago pago = registroPago.guardar(operacion, null, PREFIJO_CLAVE + peticion.claveIdempotencia(),
                 OrigenPago.CANCELACION_ANTICIPADA, liquidacion.valorCancelacion(), BigDecimal.ZERO, fecha,
                 operacion.estadoCartera() == EstadoCartera.CASTIGADA, movimientos, usuario);
         CancelacionAnticipada cancelacion = new CancelacionAnticipada();

@@ -130,6 +130,9 @@ public class Operacion {
     @Column(name = "fechaCastigo")
     private LocalDate fechaCastigo;
 
+    @Column(name = "fechaUltimaMora")
+    private LocalDate fechaUltimaMora;
+
     @Version
     @Column(name = "version")
     private Integer version;
@@ -351,6 +354,14 @@ public class Operacion {
 
     public void setFechaCastigo(LocalDate fechaCastigo) {
         this.fechaCastigo = fechaCastigo;
+    }
+
+    public LocalDate getFechaUltimaMora() {
+        return fechaUltimaMora;
+    }
+
+    public void setFechaUltimaMora(LocalDate fechaUltimaMora) {
+        this.fechaUltimaMora = fechaUltimaMora;
     }
 
     public Integer getVersion() {
