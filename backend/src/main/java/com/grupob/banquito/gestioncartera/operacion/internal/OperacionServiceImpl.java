@@ -18,6 +18,7 @@ import com.grupob.banquito.gestioncartera.operacion.MoraPendiente;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNoEncontradaException;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNoPermitidaException;
 import com.grupob.banquito.gestioncartera.operacion.OperacionNueva;
+import com.grupob.banquito.gestioncartera.operacion.OperacionReporte;
 import com.grupob.banquito.gestioncartera.operacion.OperacionService;
 import com.grupob.banquito.gestioncartera.parametro.CodigoParametro;
 import com.grupob.banquito.gestioncartera.parametro.ParametroService;
@@ -27,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -168,6 +170,27 @@ public class OperacionServiceImpl implements OperacionService {
         return operacionRepository.findByEstadoCarteraNotOrderByIdOperacion(EstadoCartera.CANCELADA).stream()
                 .map(this::convertir)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OperacionReporte> listarParaReporte(Collection<Integer> idsOperacion) {
+        return operacionRepository.findAllById(idsOperacion).stream().map(this::convertirReporte).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OperacionReporte> listarCanceladas(LocalDate desde, LocalDate hasta) {
+        return operacionRepository.findByEstadoCarteraAndFechaCancelacionBetweenOrderByIdOperacion(EstadoCartera.CANCELADA, desde, hasta)
+                .stream()
+                .map(this::convertirReporte)
+                .toList();
+    }
+
+    private OperacionReporte convertirReporte(Operacion operacion) {
+        return new OperacionReporte(operacion.getIdOperacion(), operacion.getNumeroOperacion(), operacion.getCedulaCliente(),
+                operacion.getMontoAprobado(), operacion.getFechaDesembolso(), operacion.getFechaCancelacion(),
+                operacion.getMontoCastigado());
     }
 
     @Override
@@ -380,6 +403,7 @@ public class OperacionServiceImpl implements OperacionService {
             operacion.setEstadoCartera(estadoCartera);
             if (estadoCartera == EstadoCartera.CASTIGADA) {
                 operacion.setFechaCastigo(fecha);
+                operacion.setMontoCastigado(operacion.getSaldoCapital());
             }
             auditar(operacion, usuario);
             registrarCambio(operacion, anterior, estadoCartera, motivo, fecha, usuario);

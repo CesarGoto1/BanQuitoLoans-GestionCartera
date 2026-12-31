@@ -130,6 +130,10 @@ public class Operacion {
     @Column(name = "fechaCastigo")
     private LocalDate fechaCastigo;
 
+    @Digits(integer = 8, fraction = 2)
+    @Column(name = "montoCastigado")
+    private BigDecimal montoCastigado;
+
     @Column(name = "fechaUltimaMora")
     private LocalDate fechaUltimaMora;
 
@@ -346,6 +350,14 @@ public class Operacion {
 
     public void setFechaCancelacion(LocalDate fechaCancelacion) {
         this.fechaCancelacion = fechaCancelacion;
+    }
+
+    public BigDecimal getMontoCastigado() {
+        return montoCastigado;
+    }
+
+    public void setMontoCastigado(BigDecimal montoCastigado) {
+        this.montoCastigado = montoCastigado;
     }
 
     public LocalDate getFechaCastigo() {

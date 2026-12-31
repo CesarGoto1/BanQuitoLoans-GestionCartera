@@ -81,6 +81,19 @@ class OperacionServiceImplTest {
         verify(cuotaRepository, never()).findByOperacionIdOperacionOrderByNumeroCuota(7);
     }
 
+    @Test
+    void guardaElCapitalPendienteAlCastigar() {
+        Operacion operacion = operacion(EstadoCartera.EN_LITIGIO, FECHA);
+        operacion.setSaldoCapital(new BigDecimal("1250.40"));
+        when(operacionRepository.findById(7)).thenReturn(Optional.of(operacion));
+
+        operacionService.cambiarEstado(7, EstadoCartera.CASTIGADA, "CASTIGO", FECHA, "sistema");
+        operacion.setSaldoCapital(new BigDecimal("900.00"));
+
+        assertThat(operacion.getFechaCastigo()).isEqualTo(FECHA);
+        assertThat(operacion.getMontoCastigado()).isEqualByComparingTo("1250.40");
+    }
+
     private Operacion operacion(EstadoCartera estado, LocalDate fechaUltimaMora) {
         Operacion operacion = new Operacion();
         operacion.setIdOperacion(7);
