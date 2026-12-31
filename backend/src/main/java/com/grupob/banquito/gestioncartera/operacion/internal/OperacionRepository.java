@@ -28,6 +28,8 @@ public interface OperacionRepository extends JpaRepository<Operacion, Integer> {
 
     List<Operacion> findByEstadoCarteraInAndFechaDesembolsoBeforeOrderByIdOperacion(Collection<EstadoCartera> estados, LocalDate fecha);
 
+    List<Operacion> findByEstadoCarteraAndFechaCancelacionBetweenOrderByIdOperacion(EstadoCartera estadoCartera, LocalDate desde, LocalDate hasta);
+
     @Query("select new com.grupob.banquito.gestioncartera.operacion.CorteCartera(o.estadoCartera, count(o), sum(o.saldoCapital)) "
             + "from Operacion o group by o.estadoCartera order by o.estadoCartera")
     List<CorteCartera> obtenerCorte();

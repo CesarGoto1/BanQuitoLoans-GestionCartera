@@ -2,6 +2,7 @@ package com.grupob.banquito.gestioncartera.operacion;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -24,6 +25,10 @@ public interface OperacionService {
     Page<DatosOperacion> buscar(String cedulaCliente, EstadoCartera estadoCartera, Pageable paginacion);
 
     List<DatosOperacion> listarVigentes();
+
+    List<OperacionReporte> listarParaReporte(Collection<Integer> idsOperacion);
+
+    List<OperacionReporte> listarCanceladas(LocalDate desde, LocalDate hasta);
 
     List<MoraPendiente> listarMoraPendiente();
 
